@@ -1,0 +1,97 @@
+{
+  "nodes": [
+    { "id": "hub-ml", "label": "Machine Learning", "group": "hub", "weight": 10, "tags": ["ai"], "metadata": { "description": "Core ML techniques and frameworks" } },
+    { "id": "hub-web", "label": "Web Development", "group": "hub", "weight": 8, "tags": ["engineering"], "metadata": { "description": "Frontend and backend web technologies" } },
+    { "id": "hub-data", "label": "Data Science", "group": "hub", "weight": 7, "tags": ["analytics"], "metadata": { "description": "Data analysis, visualization, and pipelines" } },
+    { "id": "hub-devops", "label": "DevOps", "group": "hub", "weight": 6, "tags": ["infrastructure"], "metadata": { "description": "CI/CD, containers, and cloud infrastructure" } },
+
+    { "id": "pytorch", "label": "PyTorch", "group": "tool", "weight": 5, "tags": ["ai", "framework"], "metadata": { "url": "https://pytorch.org", "tier": "S" } },
+    { "id": "tensorflow", "label": "TensorFlow", "group": "tool", "weight": 4, "tags": ["ai", "framework"], "metadata": { "url": "https://tensorflow.org", "tier": "A" } },
+    { "id": "react", "label": "React", "group": "tool", "weight": 5, "tags": ["engineering", "frontend"], "metadata": { "url": "https://react.dev", "tier": "S" } },
+    { "id": "nextjs", "label": "Next.js", "group": "tool", "weight": 4, "tags": ["engineering", "frontend"], "metadata": { "url": "https://nextjs.org", "tier": "A" } },
+    { "id": "d3", "label": "D3.js", "group": "tool", "weight": 3, "tags": ["analytics", "visualization"], "metadata": { "url": "https://d3js.org", "tier": "A" } },
+    { "id": "pandas", "label": "Pandas", "group": "tool", "weight": 4, "tags": ["analytics", "python"], "metadata": { "url": "https://pandas.pydata.org", "tier": "S" } },
+    { "id": "docker", "label": "Docker", "group": "tool", "weight": 5, "tags": ["infrastructure", "containers"], "metadata": { "url": "https://docker.com", "tier": "S" } },
+    { "id": "k8s", "label": "Kubernetes", "group": "tool", "weight": 4, "tags": ["infrastructure", "orchestration"], "metadata": { "url": "https://kubernetes.io", "tier": "A" } },
+
+    { "id": "transformers", "label": "Transformer Architecture", "group": "technique", "weight": 4, "tags": ["ai", "deep-learning"], "metadata": { "tier": "S" } },
+    { "id": "rag", "label": "RAG Pipelines", "group": "technique", "weight": 3, "tags": ["ai", "search"], "metadata": { "tier": "A" } },
+    { "id": "ssr", "label": "Server-Side Rendering", "group": "technique", "weight": 3, "tags": ["engineering", "performance"], "metadata": { "tier": "B" } },
+    { "id": "cicd", "label": "CI/CD Pipelines", "group": "technique", "weight": 3, "tags": ["infrastructure", "automation"], "metadata": { "tier": "A" } },
+    { "id": "embeddings", "label": "Vector Embeddings", "group": "technique", "weight": 3, "tags": ["ai", "search"], "metadata": { "tier": "A" } },
+    { "id": "streaming", "label": "Data Streaming", "group": "technique", "weight": 2, "tags": ["analytics", "infrastructure"], "metadata": { "tier": "B" } },
+
+    { "id": "alice", "label": "@alice_ml", "group": "creator", "weight": 3, "tags": ["ai"], "metadata": {} },
+    { "id": "bob", "label": "@bob_builds", "group": "creator", "weight": 4, "tags": ["engineering"], "metadata": {} },
+    { "id": "carol", "label": "@carol_data", "group": "creator", "weight": 2, "tags": ["analytics"], "metadata": {} },
+
+    { "id": "e1", "label": "Fine-tuning LLMs on custom datasets", "group": "entry", "weight": 5, "tags": ["ai", "deep-learning"], "metadata": { "tier": "S", "creator": "@alice_ml", "category": "ai", "summary": "Complete walkthrough of LoRA fine-tuning with custom data pipelines." } },
+    { "id": "e2", "label": "Building real-time dashboards with D3", "group": "entry", "weight": 3, "tags": ["analytics", "visualization"], "metadata": { "tier": "A", "creator": "@carol_data", "category": "analytics", "summary": "Streaming data into interactive D3 charts with WebSocket updates." } },
+    { "id": "e3", "label": "Next.js App Router patterns", "group": "entry", "weight": 4, "tags": ["engineering", "frontend"], "metadata": { "tier": "S", "creator": "@bob_builds", "category": "engineering", "summary": "Server components, parallel routes, and intercepting routes explained." } },
+    { "id": "e4", "label": "RAG with vector databases", "group": "entry", "weight": 4, "tags": ["ai", "search"], "metadata": { "tier": "A", "creator": "@alice_ml", "category": "ai", "summary": "Building production RAG systems with Pinecone and LangChain." } },
+    { "id": "e5", "label": "Docker multi-stage builds", "group": "entry", "weight": 3, "tags": ["infrastructure", "containers"], "metadata": { "tier": "B", "creator": "@bob_builds", "category": "infrastructure", "summary": "Shrink images 8x with multi-stage builds and distroless bases." } },
+    { "id": "e6", "label": "Pandas performance tricks", "group": "entry", "weight": 3, "tags": ["analytics", "python"], "metadata": { "tier": "A", "creator": "@carol_data", "category": "analytics", "summary": "Vectorized ops, categorical dtypes, and chunked reading for large datasets." } },
+    { "id": "e7", "label": "Kubernetes autoscaling deep dive", "group": "entry", "weight": 2, "tags": ["infrastructure", "orchestration"], "metadata": { "tier": "B", "creator": "@bob_builds", "category": "infrastructure", "summary": "HPA, VPA, and cluster autoscaler configuration patterns." } },
+    { "id": "e8", "label": "Attention is all you need — explained", "group": "entry", "weight": 5, "tags": ["ai", "deep-learning"], "metadata": { "tier": "S", "creator": "@alice_ml", "category": "ai", "summary": "Visual walkthrough of the transformer paper with code examples." } }
+  ],
+  "edges": [
+    { "source": "e1", "target": "hub-ml", "weight": 3, "type": "belongs" },
+    { "source": "e4", "target": "hub-ml", "weight": 3, "type": "belongs" },
+    { "source": "e8", "target": "hub-ml", "weight": 3, "type": "belongs" },
+    { "source": "e3", "target": "hub-web", "weight": 3, "type": "belongs" },
+    { "source": "e2", "target": "hub-data", "weight": 3, "type": "belongs" },
+    { "source": "e6", "target": "hub-data", "weight": 3, "type": "belongs" },
+    { "source": "e5", "target": "hub-devops", "weight": 3, "type": "belongs" },
+    { "source": "e7", "target": "hub-devops", "weight": 3, "type": "belongs" },
+
+    { "source": "e1", "target": "pytorch", "weight": 1, "type": "uses" },
+    { "source": "e8", "target": "pytorch", "weight": 1, "type": "uses" },
+    { "source": "e1", "target": "transformers", "weight": 2, "type": "demonstrates" },
+    { "source": "e8", "target": "transformers", "weight": 2, "type": "demonstrates" },
+    { "source": "e4", "target": "rag", "weight": 2, "type": "demonstrates" },
+    { "source": "e4", "target": "embeddings", "weight": 1, "type": "uses" },
+    { "source": "e3", "target": "react", "weight": 1, "type": "uses" },
+    { "source": "e3", "target": "nextjs", "weight": 2, "type": "uses" },
+    { "source": "e3", "target": "ssr", "weight": 1, "type": "demonstrates" },
+    { "source": "e2", "target": "d3", "weight": 2, "type": "uses" },
+    { "source": "e2", "target": "streaming", "weight": 1, "type": "demonstrates" },
+    { "source": "e6", "target": "pandas", "weight": 2, "type": "uses" },
+    { "source": "e5", "target": "docker", "weight": 2, "type": "uses" },
+    { "source": "e7", "target": "k8s", "weight": 2, "type": "uses" },
+    { "source": "e5", "target": "cicd", "weight": 1, "type": "demonstrates" },
+    { "source": "e7", "target": "cicd", "weight": 1, "type": "demonstrates" },
+
+    { "source": "e1", "target": "alice", "weight": 2, "type": "authored" },
+    { "source": "e4", "target": "alice", "weight": 2, "type": "authored" },
+    { "source": "e8", "target": "alice", "weight": 2, "type": "authored" },
+    { "source": "e3", "target": "bob", "weight": 2, "type": "authored" },
+    { "source": "e5", "target": "bob", "weight": 2, "type": "authored" },
+    { "source": "e7", "target": "bob", "weight": 2, "type": "authored" },
+    { "source": "e2", "target": "carol", "weight": 2, "type": "authored" },
+    { "source": "e6", "target": "carol", "weight": 2, "type": "authored" },
+
+    { "source": "pytorch", "target": "tensorflow", "weight": 1, "type": "related" },
+    { "source": "react", "target": "nextjs", "weight": 2, "type": "related" },
+    { "source": "docker", "target": "k8s", "weight": 2, "type": "related" },
+    { "source": "rag", "target": "embeddings", "weight": 2, "type": "related" },
+    { "source": "hub-ml", "target": "hub-data", "weight": 1, "type": "related" },
+    { "source": "hub-devops", "target": "hub-web", "weight": 1, "type": "related" }
+  ],
+  "config": {
+    "title": "Tech Knowledge Graph",
+    "subtitle": "Tools, techniques, and resources across ML, Web, Data, and DevOps",
+    "groupColors": {
+      "hub": "#a78bfa",
+      "entry": "#60a5fa",
+      "tool": "#f0a050",
+      "technique": "#4cda8c",
+      "creator": "#f472b6"
+    },
+    "weightColors": {
+      "5": "#fbbf24",
+      "4": "#a78bfa",
+      "3": "#60a5fa",
+      "2": "#6a6a80"
+    }
+  }
+}

@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Graph Cosmos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ── Design Tokens ──────────────────────────────────────────────────── */
+:root {
+  --bg: #0a0a0f;
+  --bg-2: #0f0f1a;
+  --panel: rgba(18,18,26,0.6);
+  --panel-2: rgba(30,30,48,0.65);
+  --border: rgba(255,255,255,0.08);
+  --border-hi: rgba(255,255,255,0.15);
+  --text: #e8e8f0;
+  --text-dim: #a0a0b8;
+  --text-mute: #606078;
+  --accent: #a78bfa;
+  --accent-pink: #f472b6;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --shadow-1: 0 4px 16px rgba(0,0,0,.25);
+  --shadow-2: 0 10px 32px rgba(0,0,0,.45);
+}
+
+/* ── Reset & Base ───────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0;overflow:hidden;width:100vw;height:100vh;
+  background:var(--bg);color:var(--text);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.55}
+body{background:radial-gradient(ellipse at 30% 20%,rgba(167,139,250,.06) 0%,transparent 50%),
+     radial-gradient(ellipse at 70% 80%,rgba(244,114,182,.04) 0%,transparent 50%),
+     var(--bg)}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+header.site{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:center;
+  padding:12px 20px;gap:16px;
+  background:rgba(10,10,15,.82);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border)}
+header.site h1{margin:0;font-size:20px;font-weight:900;letter-spacing:-.02em;
+  background:linear-gradient(135deg,var(--accent),var(--accent-pink));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+header.site .subtitle{font-size:11px;color:var(--text-dim);letter-spacing:.02em}
+
+/* ── Canvas ─────────────────────────────────────────────────────────── */
+#node-canvas{position:absolute;left:0;top:0}
+
+/* ── Hover Label ────────────────────────────────────────────────────── */
+#label{position:absolute;pointer-events:none;z-index:200;
+  background:rgba(18,18,26,.94);backdrop-filter:blur(14px);border-radius:10px;
+  padding:10px 12px;font-size:10px;white-space:nowrap;opacity:0;max-width:360px;
+  transition:opacity .15s;transform:translateX(-50%) translateY(-100%);
+  border:1px solid var(--border-hi);box-shadow:var(--shadow-2)}
+#label.vis{opacity:1}
+#lname{font-weight:700;letter-spacing:.3px;color:rgba(220,240,255,.98);margin-bottom:3px;white-space:normal}
+#lsub{font-size:9px;opacity:.65;white-space:normal}
+#lextra{font-size:9px;opacity:.45;margin-top:4px;white-space:normal}
+#label::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:5px solid transparent;border-top-color:var(--border-hi)}
+
+/* ── Zoom Level Pills ───────────────────────────────────────────────── */
+#zoom-level{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
+  display:flex;gap:6px;z-index:100;pointer-events:none}
+.zlvl{padding:3px 10px;border-radius:20px;font-size:8px;letter-spacing:1.5px;
+  text-transform:uppercase;opacity:.25;border:1px solid rgba(255,255,255,.1);transition:all .3s}
+.zlvl.active{opacity:1;border-color:rgba(167,139,250,.5);
+  color:#fff;background:linear-gradient(135deg,rgba(167,139,250,.25),rgba(244,114,182,.25))}
+
+/* ── Zoom Flash ─────────────────────────────────────────────────────── */
+#zoom-flash{position:absolute;inset:0;pointer-events:none;z-index:150;
+  background:radial-gradient(ellipse at center,rgba(167,139,250,.08) 0%,transparent 70%);
+  opacity:0;transition:opacity .4s}
+
+/* ── Loading Overlay ────────────────────────────────────────────────── */
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  color:var(--text-dim);font-size:14px;z-index:500;background:var(--bg);
+  letter-spacing:.2em;text-transform:uppercase}
+
+/* ── Left Sidebar Controls ──────────────────────────────────────────── */
+.controls{position:fixed;left:16px;top:72px;bottom:16px;width:260px;z-index:50;padding:16px;
+  background:rgba(18,18,26,0.85);border:1px solid var(--border);border-radius:14px;
+  backdrop-filter:blur(20px);overflow-y:auto}
+.controls h3{margin:0 0 8px;font-size:10px;font-weight:800;text-transform:uppercase;
+  letter-spacing:.08em;color:var(--text-mute)}
+.controls .group{margin-bottom:18px}
+.controls .row{display:flex;flex-wrap:wrap;gap:6px}
+.controls .stats{font-size:11px;color:var(--text-dim);line-height:1.6}
+.controls .stats strong{color:var(--text)}
+.controls .tax-bar button{padding:5px 10px;border-radius:999px;background:var(--panel);
+  border:1px solid var(--border);color:var(--text-dim);
+  font:700 10px/1 'JetBrains Mono',monospace;text-transform:uppercase;
+  letter-spacing:.04em;cursor:pointer}
+.controls .tax-bar button.active{background:linear-gradient(135deg,rgba(167,139,250,.25),rgba(244,114,182,.25));
+  border-color:rgba(167,139,250,.5);color:#fff}
+
+/* ── Hint Strip ─────────────────────────────────────────────────────── */
+.hint{position:fixed;bottom:16px;right:16px;padding:10px 14px;
+  background:rgba(18,18,26,0.85);border:1px solid var(--border);border-radius:10px;
+  font-size:11px;color:var(--text-dim);backdrop-filter:blur(14px);max-width:280px;
+  line-height:1.5;z-index:60}
+.hint b{color:var(--text)}
+.hint kbd{padding:1px 5px;border-radius:3px;background:rgba(167,139,250,.18);
+  border:1px solid rgba(167,139,250,.35);color:var(--text);font-size:10px;font-family:inherit}
+
+/* ── Tooltip ────────────────────────────────────────────────────────── */
+.tooltip{position:fixed;pointer-events:none;padding:10px 12px;
+  background:rgba(18,18,26,0.96);border:1px solid var(--border-hi);border-radius:10px;
+  font-size:11px;line-height:1.5;max-width:320px;z-index:200;
+  backdrop-filter:blur(14px);display:none}
+.tooltip.pinned{pointer-events:auto;border-color:rgba(167,139,250,.55);
+  box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.tooltip h4{margin:0 0 4px;color:#fff;font-size:12px;font-weight:700}
+.tooltip .meta{color:var(--text-dim);margin-top:4px;font-size:10px}
+.tooltip .sum{color:var(--text-dim);margin-top:6px;font-size:10.5px}
+.tooltip .weight-pill{display:inline-block;padding:1px 6px;border-radius:999px;
+  font-size:9px;font-weight:800;margin-right:4px}
+.tooltip .acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.tooltip .acts a,.tooltip .acts button{flex:1;min-width:120px;text-align:center;
+  padding:7px 10px;border-radius:8px;font-size:10px;font-weight:800;
+  letter-spacing:.06em;text-transform:uppercase;text-decoration:none;
+  border:1px solid var(--border-hi);background:var(--panel);color:var(--text);
+  cursor:pointer;font-family:inherit}
+.tooltip .acts a.primary{background:linear-gradient(135deg,rgba(167,139,250,.3),rgba(244,114,182,.3));
+  color:#fff;border-color:rgba(167,139,250,.55)}
+.tooltip .acts a:hover,.tooltip .acts button:hover{filter:brightness(1.2)}
+.tooltip .closer{position:absolute;top:6px;right:10px;background:none;border:none;
+  color:var(--text-mute);cursor:pointer;font-size:16px;line-height:1;padding:0;display:none}
+.tooltip.pinned .closer{display:block}
+.tooltip.pinned .closer:hover{color:var(--text)}
+
+/* ── U-Menu ─────────────────────────────────────────────────────────── */
+#u-menu{position:fixed;top:50%;right:16px;transform:translateY(-50%) translateX(12px);
+  width:300px;max-height:84vh;overflow-y:auto;
+  background:rgba(12,12,20,.94);backdrop-filter:blur(18px);
+  border:1px solid rgba(167,139,250,.3);border-radius:14px;padding:18px;z-index:300;
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
+  font-family:'JetBrains Mono',Menlo,monospace}
+#u-menu.vis{opacity:1;pointer-events:all;transform:translateY(-50%) translateX(0)}
+#u-menu h3{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:#cbb7ff;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid rgba(167,139,250,.22)}
+#u-menu h4{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--text-mute);margin:14px 0 6px}
+#u-close{position:absolute;top:10px;right:12px;background:none;border:none;
+  color:var(--text-mute);cursor:pointer;font-size:18px;padding:0}
+.u-row{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-bottom:8px;font-size:10px;color:var(--text-dim)}
+.u-row label{flex:1;text-transform:uppercase;letter-spacing:.04em;font-size:9px;color:var(--text-dim)}
+.u-row input[type=range]{width:120px}
+.u-row .val{color:#cbb7ff;min-width:32px;text-align:right;font-size:9px}
+.u-btn{padding:4px 10px;font-size:9px;border-radius:6px;border:1px solid rgba(167,139,250,.3);
+  background:rgba(167,139,250,.06);color:#e8e8f0;cursor:pointer;text-transform:uppercase;
+  letter-spacing:.06em;font-family:inherit;font-weight:700}
+.u-btn:hover{background:rgba(167,139,250,.16)}
+.u-btn.on{background:rgba(167,139,250,.22);border-color:rgba(167,139,250,.6);color:#fff}
+.u-btn-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+
+/* ── Responsive ─────────────────────────────────────────────────────── */
+@media(max-width:900px){
+  .controls{position:fixed;left:0;right:0;top:auto;bottom:0;width:100%;height:auto;
+    max-height:45%;border-radius:14px 14px 0 0}
+  .hint{display:none}
+  #u-menu{left:8px;right:8px;top:auto;bottom:8px;transform:none;width:auto;max-height:60vh}
+  #u-menu.vis{transform:none}
+}
+@media(max-width:640px){
+  header.site{padding:10px 14px;gap:10px}
+  header.site h1{font-size:18px}
+}
+</style>
+</head>
+<body>
+
+<div id="loading">Loading cosmos...</div>
+
+<header class="site" id="site-header">
+  <h1 id="header-title">Graph Cosmos</h1>
+  <span class="subtitle" id="header-subtitle"></span>
+</header>
+
+<aside class="controls" id="controls">
+  <div class="group"><h3>View by</h3><div class="row tax-bar" id="tax-bar"></div></div>
+  <div class="group"><h3>Utilities</h3>
+    <div class="row"><button class="u-btn" id="u-open-btn" onclick="toggleUMenu()">Open U-menu &middot; <kbd>u</kbd></button></div>
+  </div>
+  <div class="group"><h3>Zoom</h3><div class="row" id="zoom-level-row">
+    <span class="pill zlvl" id="zl-cosmos">Cosmos</span>
+    <span class="pill zlvl" id="zl-galaxy">Galaxy</span>
+    <span class="pill zlvl" id="zl-cluster">Cluster</span>
+    <span class="pill zlvl" id="zl-entry">Entry</span>
+  </div></div>
+  <div class="group"><h3>Stats</h3><div class="stats" id="stats">&mdash;</div></div>
+</aside>
+
+<canvas id="node-canvas"></canvas>
+
+<div id="zoom-flash"></div>
+
+<div class="hint">
+  <b>Scroll</b> zoom &middot; <b>Drag</b> pan &middot; <b>Right-drag</b> rotate &middot; <b>Click</b> entry for details &middot; <kbd>u</kbd> utilities &middot; <kbd>esc</kbd> reset
+</div>
+
+<div class="tooltip" id="tip"><button type="button" class="closer" aria-label="close">&times;</button></div>
+
+<div id="u-menu">
+  <button id="u-close" onclick="toggleUMenu(false)">&times;</button>
+  <h3>Utilities (U)</h3>
+
+  <h4>Lines</h4>
+  <div class="u-row"><label>Radial (parent&rarr;child)</label>
+    <input type="range" id="u-radial-op" min="0" max="100" value="55"><span class="val" id="u-radial-op-v">55</span></div>
+  <div class="u-row"><label>Radial width</label>
+    <input type="range" id="u-radial-w" min="1" max="40" value="12"><span class="val" id="u-radial-w-v">1.2</span></div>
+  <div class="u-row"><label>Orbit path</label>
+    <input type="range" id="u-orbit-op" min="0" max="100" value="22"><span class="val" id="u-orbit-op-v">22</span></div>
+  <div class="u-row"><label>Inter-galaxy</label>
+    <input type="range" id="u-inter-op" min="0" max="100" value="6"><span class="val" id="u-inter-op-v">6</span></div>
+
+  <h4>Motion</h4>
+  <div class="u-row"><label>Orbit speed</label>
+    <input type="range" id="u-speed" min="0" max="300" value="100"><span class="val" id="u-speed-v">1.0&times;</span></div>
+  <div class="u-row">
+    <button class="u-btn" id="u-freeze" onclick="toggleFreeze()">Freeze motion</button>
+    <button class="u-btn" id="u-trails" onclick="toggleTrails()">Trails</button>
+  </div>
+
+  <h4>Expansion</h4>
+  <div class="u-row">
+    <button class="u-btn" id="u-force-clusters" onclick="toggleForceClusters()">Expand all clusters</button>
+  </div>
+  <div class="u-row">
+    <button class="u-btn" id="u-force-entries" onclick="toggleForceEntries()">Expand all entries</button>
+  </div>
+
+  <h4>Nodes</h4>
+  <div class="u-row"><label>Radius &times;</label>
+    <input type="range" id="u-node-r" min="30" max="250" value="100"><span class="val" id="u-node-r-v">1.0</span></div>
+  <div class="u-row"><label>Glow &times;</label>
+    <input type="range" id="u-glow" min="0" max="200" value="100"><span class="val" id="u-glow-v">1.0</span></div>
+  <div class="u-row"><label>Star density</label>
+    <input type="range" id="u-stars" min="0" max="200" value="0"><span class="val" id="u-stars-v">0.0</span></div>
+
+  <h4>Labels</h4>
+  <div class="u-row">
+    <button class="u-btn" id="u-labels-always" onclick="toggleLabelsAlways()">Labels always on</button>
+  </div>
+  <div class="u-row"><label>Label size</label>
+    <input type="range" id="u-label-size" min="60" max="200" value="100"><span class="val" id="u-label-size-v">1.0</span></div>
+
+  <h4>Filters</h4>
+  <div class="u-btn-row" id="u-weight-row"></div>
+
+  <h4>Cross-connections</h4>
+  <div class="u-row" style="font-size:9px;color:rgba(255,255,255,.45);letter-spacing:.04em">
+    Faint links between nodes sharing a dimension. Click &rarrhk; to make it the primary (orbit) taxonomy instead.
+  </div>
+  <div id="u-cross-rows"></div>
+  <div class="u-row"><label>Cross opacity &times;</label>
+    <input type="range" id="u-cross-op" min="0" max="200" value="100"><span class="val" id="u-cross-op-v">1.0</span></div>
+  <div class="u-row">
+    <button class="u-btn" id="u-cross-hover" onclick="toggleCrossHover()">Hover-only mode</button>
+  </div>
+  <div class="u-row">
+    <button class="u-btn" id="u-cross-curve" onclick="toggleCrossCurve()">Curved lines</button>
+  </div>
+
+  <h4>Presets</h4>
+  <div class="u-btn-row">
+    <button class="u-btn" onclick="applyPreset('minimal')">Minimal</button>
+    <button class="u-btn" onclick="applyPreset('dense')">Dense</button>
+    <button class="u-btn" onclick="applyPreset('xray')">X-ray</button>
+  </div>
+</div>
+
+<script>
+// ======================================================================
+//  Graph Cosmos — standalone generic orbital graph visualization
+//  Data contract: { nodes[], edges[], config{} }
+// ======================================================================
+
+const nodeCvs = document.getElementById('node-canvas');
+const ctx     = nodeCvs.getContext('2d');
+
+// -- U-menu state (live-adjustable) ------------------------------------
+const U = {
+  radialOpacity: 0.55,
+  radialWidth:   1.2,
+  orbitOpacity:  0.13,
+  interOpacity:  0.06,
+  speedScale:    1.0,
+  nodeRScale:    1.0,
+  glowScale:     1.0,
+  labelSize:     1.0,
+  starDensity:   0.0,
+  freeze:        false,
+  trails:        false,
+  forceClusters: true,
+  forceEntries:  true,
+  labelsAlways:  false,
+  weights:       new Set(),          // populated from data; all enabled by default
+  crossEnabled:  new Set(),          // populated from data dimensions
+  crossOpacity:  1.0,
+  crossHoverOnly: false,
+  crossCurve:    true,
+};
+
+// -- Global settings ---------------------------------------------------
+let speedMult      = 1;
+let cosmosAngle    = 0;
+let t              = 0;
+let mouse          = { x: -9999, y: -9999 };
+
+let midDragStart      = null;
+let midDragInitCosmos = 0;
+let draggingNode   = null;
+let dragWorldOff   = { x: 0, y: 0 };
+let justDraggedNode = false;
+let nodeDragMoved   = false;
+
+// -- Camera ------------------------------------------------------------
+const MIN_SCALE = 0.12, MAX_SCALE = 30;
+let camera = { x: 0, y: 0, scale: 1, targetX: 0, targetY: 0, targetScale: 1 };
+
+function initCamera() {
+  const cx = nodeCvs.width / 2, cy = nodeCvs.height / 2;
+  camera.x = cx; camera.targetX = cx;
+  camera.y = cy; camera.targetY = cy;
+  camera.scale = 1; camera.targetScale = 1;
+}
+function screenToWorld(sx, sy) {
+  const W = nodeCvs.width, H = nodeCvs.height;
+  return { x: (sx - W/2) / camera.scale + camera.x,
+           y: (sy - H/2) / camera.scale + camera.y };
+}
+function worldToScreen(wx, wy) {
+  const W = nodeCvs.width, H = nodeCvs.height;
+  return { x: (wx - camera.x) * camera.scale + W/2,
+           y: (wy - camera.y) * camera.scale + H/2 };
+}
+
+function topH() {
+  const h = document.getElementById('site-header');
+  return h ? h.offsetHeight : 0;
+}
+function leftW() {
+  const c = document.querySelector('aside.controls');
+  if (!c) return 0;
+  const r = c.getBoundingClientRect();
+  return (r.left < 10 && r.width < window.innerWidth * 0.6) ? r.width : 0;
+}
+function resize() {
+  const w = Math.max(100, window.innerWidth  - leftW());
+  const h = Math.max(100, window.innerHeight - topH());
+  nodeCvs.width  = w; nodeCvs.height = h;
+  nodeCvs.style.top  = topH() + 'px';
+  nodeCvs.style.left = leftW() + 'px';
+  nodeCvs.style.width  = w + 'px';
+  nodeCvs.style.height = h + 'px';
+}
+resize();
+window.addEventListener('resize', () => { resize(); buildAll(); });
+
+// ======================================================================
+//  DATA LOADING & NORMALIZATION
+// ======================================================================
+
+let graphData = null;         // raw { nodes, edges, config }
+let entries   = [];           // normalized entry objects for taxonomy building
+let TAX_DATA  = {};           // { taxName: {galaxies[], clusters[], entriesByCluster{}} }
+let currentTax = 'group';     // default taxonomy
+let allNodes  = [];
+let allStars  = [];
+
+// Color helpers
+const FALLBACK_COLORS = [
+  [170, 70, 255], [60, 170, 255], [0, 210, 130], [220, 150, 40],
+  [90, 120, 255], [200, 100, 255], [76, 218, 140], [180, 140, 50],
+  [244, 114, 182], [251, 191, 36], [96, 165, 250], [140, 140, 160],
+];
+
+function parseColor(str) {
+  if (!str) return null;
+  if (str[0] === '#') {
+    const hex = str.slice(1);
+    if (hex.length === 3) return [parseInt(hex[0]+hex[0],16),parseInt(hex[1]+hex[1],16),parseInt(hex[2]+hex[2],16)];
+    if (hex.length >= 6) return [parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)];
+  }
+  const m = str.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (m) return [+m[1],+m[2],+m[3]];
+  return null;
+}
+
+function groupColor(group, idx) {
+  if (graphData && graphData.config && graphData.config.groupColors && graphData.config.groupColors[group]) {
+    return parseColor(graphData.config.groupColors[group]) || FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
+  }
+  return FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
+}
+
+function weightColor(w, idx) {
+  const ws = String(w);
+  if (graphData && graphData.config && graphData.config.weightColors && graphData.config.weightColors[ws]) {
+    return parseColor(graphData.config.weightColors[ws]) || FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
+  }
+  return FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
+}
+
+// Normalize raw graph nodes into entry-like objects for taxonomy building
+function normalizeEntries(data) {
+  return data.nodes.map(n => ({
+    id: n.id,
+    label: n.label || n.id,
+    group: n.group || 'default',
+    weight: n.weight != null ? n.weight : 1,
+    tags: n.tags || [],
+    metadata: n.metadata || {},
+    creator: (n.metadata && n.metadata.creator) || null,
+    url: (n.metadata && n.metadata.url) || null,
+    summary: (n.metadata && n.metadata.summary) || (n.metadata && n.metadata.description) || null,
+    tier: (n.metadata && n.metadata.tier) || null,
+  }));
+}
+
+// ======================================================================
+//  TAXONOMY BUILDERS
+// ======================================================================
+
+function circleLayout(n, radiusFrac) {
+  if (n === 0) return [];
+  if (n === 1) return [{ fx: 0.5, fy: 0.5 }];
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    out.push({ fx: 0.5 + Math.cos(a) * radiusFrac, fy: 0.5 + Math.sin(a) * radiusFrac });
+  }
+  return out;
+}
+
+function buildTaxonomies(allEntries) {
+  const taxes = {};
+
+  // -- Taxonomy 1: By Group -------------------------------------------
+  const groupCounts = {};
+  allEntries.forEach(e => { groupCounts[e.group] = (groupCounts[e.group]||0) + 1; });
+  const groupOrder = Object.keys(groupCounts).sort((a,b) => groupCounts[b] - groupCounts[a]);
+  const tax1 = { galaxies: [], clusters: [], entriesByCluster: {} };
+  const groupPositions = circleLayout(groupOrder.length, 0.28);
+
+  groupOrder.forEach((g, i) => {
+    const count = groupCounts[g];
+    tax1.galaxies.push({
+      id: 'gal-' + g, label: g.toUpperCase(), sub: count + ' nodes',
+      color: groupColor(g, i),
+      fx: groupPositions[i].fx, fy: groupPositions[i].fy,
+      r: 22 + Math.log2(count + 1) * 4, orbitSpeed: .00006 + i * .00001,
+    });
+    // Sub-cluster by weight
+    const weightSet = {};
+    allEntries.filter(e => e.group === g).forEach(e => {
+      const w = String(e.weight);
+      (weightSet[w] = weightSet[w] || []).push(e);
+    });
+    const ws = Object.keys(weightSet).sort((a,b) => Number(b) - Number(a));
+    ws.forEach((w, wi) => {
+      const items = weightSet[w];
+      const cid = 'cl-' + g + '-w' + w;
+      tax1.clusters.push({
+        id: cid, label: 'W' + w, sub: items.length + ' nodes',
+        gal: 'gal-' + g, weight: Number(w),
+        color: weightColor(Number(w), wi),
+        orbitR: .10 + wi * .035, orbitSpeed: .0006 - wi * .0001,
+        inc: .3 + wi * .15, phase: wi * 1.5,
+        r: 8 + Math.log2(items.length + 1) * 2.2,
+      });
+      tax1.entriesByCluster[cid] = items;
+    });
+  });
+  taxes.group = tax1;
+
+  // -- Taxonomy 2: By Weight ------------------------------------------
+  const weightCounts = {};
+  allEntries.forEach(e => { const w = String(e.weight); weightCounts[w] = (weightCounts[w]||0) + 1; });
+  const weightOrder = Object.keys(weightCounts).sort((a,b) => Number(b) - Number(a));
+  const tax2 = { galaxies: [], clusters: [], entriesByCluster: {} };
+  const weightPositions = circleLayout(weightOrder.length, 0.30);
+
+  weightOrder.forEach((w, i) => {
+    const n = weightCounts[w];
+    tax2.galaxies.push({
+      id: 'gal-w' + w, label: 'WEIGHT ' + w, sub: n + ' nodes',
+      color: weightColor(Number(w), i),
+      fx: weightPositions[i].fx, fy: weightPositions[i].fy,
+      r: 22 + Math.log2(n + 1) * 3.5, orbitSpeed: .00005 + i * .00001,
+    });
+    // Sub-cluster by group
+    groupOrder.forEach((g, gi) => {
+      const ces = allEntries.filter(e => String(e.weight) === w && e.group === g);
+      if (ces.length === 0) return;
+      const cid = 'cl-w' + w + '-' + g;
+      tax2.clusters.push({
+        id: cid, label: g.toUpperCase(), sub: ces.length + ' nodes',
+        gal: 'gal-w' + w, group: g,
+        color: groupColor(g, gi),
+        orbitR: .10 + gi * .033, orbitSpeed: .0006 - gi * .00008,
+        inc: .3 + gi * .1, phase: gi * 1.2,
+        r: 8 + Math.log2(ces.length + 1) * 2.2,
+      });
+      tax2.entriesByCluster[cid] = ces;
+    });
+  });
+  taxes.weight = tax2;
+
+  // -- Taxonomy 3: By Tag (top tags) -----------------------------------
+  const tagCounts = {};
+  allEntries.forEach(e => (e.tags || []).forEach(tag => { tagCounts[tag] = (tagCounts[tag]||0) + 1; }));
+  const topTags = Object.entries(tagCounts).sort((a,b) => b[1] - a[1]).slice(0, 8);
+  if (topTags.length > 0) {
+    const tax3 = { galaxies: [], clusters: [], entriesByCluster: {} };
+    const tagPositions = circleLayout(topTags.length, 0.30);
+    const taggedIds = new Set();
+    topTags.forEach(([tag, n], i) => {
+      const ces = allEntries.filter(e => (e.tags || []).includes(tag));
+      ces.forEach(e => taggedIds.add(e.id));
+      tax3.galaxies.push({
+        id: 'gal-tag-' + tag, label: '#' + tag.toUpperCase(), sub: n + ' nodes',
+        color: FALLBACK_COLORS[i % FALLBACK_COLORS.length],
+        fx: tagPositions[i].fx, fy: tagPositions[i].fy,
+        r: 20 + Math.log2(n + 1) * 3.5, orbitSpeed: .00006 + i * .00001,
+      });
+      // Sub-cluster by group
+      const byGroup = {};
+      ces.forEach(e => { (byGroup[e.group] = byGroup[e.group] || []).push(e); });
+      Object.entries(byGroup).forEach(([g, items], gi) => {
+        const cid = 'cl-tag-' + tag + '-' + g;
+        tax3.clusters.push({
+          id: cid, label: g.toUpperCase(), sub: items.length + ' nodes',
+          gal: 'gal-tag-' + tag, group: g,
+          color: groupColor(g, gi),
+          orbitR: .11 + gi * .032, orbitSpeed: .00055,
+          inc: .3 + gi * .15, phase: gi * 1.3,
+          r: 7 + Math.log2(items.length + 1) * 2.1,
+        });
+        tax3.entriesByCluster[cid] = items;
+      });
+    });
+    // Untagged/rare-tagged entries as "Other" galaxy
+    const untagged = allEntries.filter(e => !taggedIds.has(e.id));
+    if (untagged.length > 0) {
+      const extraPos = circleLayout(topTags.length + 1, 0.30)[topTags.length];
+      tax3.galaxies.push({
+        id: 'gal-tag-other', label: 'OTHER', sub: untagged.length + ' nodes',
+        color: [140, 140, 160],
+        fx: extraPos.fx, fy: extraPos.fy,
+        r: 18 + Math.log2(untagged.length + 1) * 3, orbitSpeed: .00004,
+      });
+      const byGroup = {};
+      untagged.forEach(e => { (byGroup[e.group] = byGroup[e.group] || []).push(e); });
+      Object.entries(byGroup).forEach(([g, items], gi) => {
+        const cid = 'cl-tag-other-' + g;
+        tax3.clusters.push({
+          id: cid, label: g.toUpperCase(), sub: items.length + ' nodes',
+          gal: 'gal-tag-other', group: g,
+          color: groupColor(g, gi),
+          orbitR: .11 + gi * .034, orbitSpeed: .00055,
+          inc: .3 + gi * .15, phase: gi * 1.4,
+          r: 7 + Math.log2(items.length + 1) * 2.0,
+        });
+        tax3.entriesByCluster[cid] = items;
+      });
+    }
+    taxes.tag = tax3;
+  }
+
+  // -- Taxonomy 4: By Creator (if metadata.creator exists) -------------
+  const creatorCounts = {};
+  allEntries.forEach(e => { if (e.creator) creatorCounts[e.creator] = (creatorCounts[e.creator]||0) + 1; });
+  const topCreators = Object.entries(creatorCounts)
+    .filter(([,n]) => n >= 2).sort((a,b) => b[1] - a[1]).slice(0, 6);
+  if (topCreators.length > 0) {
+    const tax4 = { galaxies: [], clusters: [], entriesByCluster: {} };
+    const creatorPositions = circleLayout(topCreators.length, 0.30);
+    topCreators.forEach(([creator, n], i) => {
+      const ces = allEntries.filter(e => e.creator === creator);
+      tax4.galaxies.push({
+        id: 'gal-cr-' + creator, label: creator, sub: n + ' nodes',
+        color: FALLBACK_COLORS[i % FALLBACK_COLORS.length],
+        fx: creatorPositions[i].fx, fy: creatorPositions[i].fy,
+        r: 18 + Math.log2(n + 1) * 4, orbitSpeed: .00007 + i * .00001,
+      });
+      const byGroup = {};
+      ces.forEach(e => { (byGroup[e.group] = byGroup[e.group] || []).push(e); });
+      Object.entries(byGroup).forEach(([g, items], gi) => {
+        const cid = 'cl-cr-' + creator + '-' + g;
+        tax4.clusters.push({
+          id: cid, label: g.toUpperCase(), sub: items.length + ' nodes',
+          gal: 'gal-cr-' + creator, group: g,
+          color: groupColor(g, gi),
+          orbitR: .11 + gi * .035, orbitSpeed: .0006,
+          inc: .3 + gi * .2, phase: gi * 1.3,
+          r: 7 + Math.log2(items.length + 1) * 2.2,
+        });
+        tax4.entriesByCluster[cid] = items;
+      });
+    });
+    // Long tail
+    const longtail = allEntries.filter(e => e.creator && !topCreators.some(([c]) => c === e.creator));
+    const noCreator = allEntries.filter(e => !e.creator);
+    const remainder = [...longtail, ...noCreator];
+    if (remainder.length > 0) {
+      const extraPos = circleLayout(topCreators.length + 1, 0.30)[topCreators.length];
+      tax4.galaxies.push({
+        id: 'gal-cr-other', label: 'Other', sub: remainder.length + ' nodes',
+        color: [140, 140, 160],
+        fx: extraPos.fx, fy: extraPos.fy,
+        r: 18 + Math.log2(remainder.length + 1) * 3, orbitSpeed: .00004,
+      });
+      const byGroup = {};
+      remainder.forEach(e => { (byGroup[e.group] = byGroup[e.group] || []).push(e); });
+      Object.entries(byGroup).forEach(([g, items], gi) => {
+        const cid = 'cl-cr-other-' + g;
+        tax4.clusters.push({
+          id: cid, label: g.toUpperCase(), sub: items.length + ' nodes',
+          gal: 'gal-cr-other', group: g,
+          color: groupColor(g, gi),
+          orbitR: .11 + gi * .034, orbitSpeed: .00055,
+          inc: .3 + gi * .15, phase: gi * 1.4,
+          r: 7 + Math.log2(items.length + 1) * 2.0,
+        });
+        tax4.entriesByCluster[cid] = items;
+      });
+    }
+    taxes.creator = tax4;
+  }
+
+  return taxes;
+}
+
+// ======================================================================
+//  CROSS-CONNECTION INDEX
+// ======================================================================
+
+let CROSS_DIMS = [];  // built dynamically from data
+let CROSS_INDEX = {};
+let CROSS_PAIRS = {};
+const MAX_PAIRS_PER_VALUE = 80;
+
+function buildCrossDims(allEntries) {
+  CROSS_DIMS = [];
+  // Always include group
+  CROSS_DIMS.push({ id: 'group', label: 'Group', color: [167, 139, 250], field: 'group', multi: false });
+  // Tags
+  CROSS_DIMS.push({ id: 'tags', label: 'Tags', color: [96, 165, 250], field: 'tags', multi: true });
+  // Weight
+  CROSS_DIMS.push({ id: 'weight', label: 'Weight', color: [251, 191, 36], field: 'weight', multi: false });
+  // Creator if present
+  if (allEntries.some(e => e.creator)) {
+    CROSS_DIMS.push({ id: 'creator', label: 'Creator', color: [224, 96, 160], field: 'creator', multi: false });
+  }
+  // Any other metadata keys that appear often
+  const metaKeys = {};
+  allEntries.forEach(e => {
+    Object.keys(e.metadata || {}).forEach(k => {
+      if (['description','summary','url','creator','tier'].includes(k)) return;
+      metaKeys[k] = (metaKeys[k]||0) + 1;
+    });
+  });
+  Object.entries(metaKeys).filter(([,n]) => n >= 3).sort((a,b) => b[1] - a[1]).slice(0, 4).forEach(([k], i) => {
+    CROSS_DIMS.push({
+      id: 'meta-' + k, label: k.charAt(0).toUpperCase() + k.slice(1),
+      color: FALLBACK_COLORS[(i + 4) % FALLBACK_COLORS.length],
+      field: '_meta_' + k, multi: false
+    });
+  });
+}
+
+function buildCrossIndex(allEntries) {
+  CROSS_INDEX = {}; CROSS_PAIRS = {};
+  for (const dim of CROSS_DIMS) {
+    CROSS_INDEX[dim.id] = {};
+    const idx = CROSS_INDEX[dim.id];
+    for (const e of allEntries) {
+      let raw;
+      if (dim.field.startsWith('_meta_')) {
+        raw = e.metadata ? e.metadata[dim.field.slice(6)] : null;
+      } else {
+        raw = e[dim.field];
+      }
+      if (!raw) continue;
+      const vals = dim.multi ? (Array.isArray(raw) ? raw : []) : [raw];
+      for (const v of vals) {
+        if (v === null || v === undefined || v === '') continue;
+        const key = String(v).trim();
+        if (!key) continue;
+        (idx[key] = idx[key] || new Set()).add(e.id);
+      }
+    }
+    const pairs = [];
+    for (const [val, set] of Object.entries(idx)) {
+      const ids = [...set];
+      if (ids.length < 2) continue;
+      if (dim.multi && ids.length > 20) {
+        const sample = Math.min(MAX_PAIRS_PER_VALUE, Math.floor(ids.length * 1.5));
+        for (let k = 0; k < sample; k++) {
+          const i = Math.floor(Math.random() * ids.length);
+          let j = Math.floor(Math.random() * ids.length);
+          if (i === j) j = (j + 1) % ids.length;
+          pairs.push({ a: ids[i], b: ids[j], val, weight: 1 / Math.log2(ids.length + 2) });
+        }
+      } else {
+        for (let i = 0; i < ids.length; i++)
+          for (let j = i + 1; j < ids.length; j++)
+            pairs.push({ a: ids[i], b: ids[j], val, weight: 1 / Math.log2(ids.length + 2) });
+      }
+    }
+    CROSS_PAIRS[dim.id] = pairs;
+  }
+}
+
+// Entry-node lookup
+let entryNodeMap = new Map();
+function rebuildEntryNodeMap() {
+  entryNodeMap = new Map();
+  for (const n of allNodes) if (n.type === 'entry') entryNodeMap.set(n.entryId, n);
+}
+function entryNodeById(eid) { return entryNodeMap.get(eid); }
+
+function drawCrossLinks() {
+  if (!U.crossEnabled.size) return;
+  const globalOp = U.crossOpacity;
+  let hoverId = null;
+  if (U.crossHoverOnly && hovered && hovered.type === 'entry') {
+    hoverId = hovered.entryId;
+  }
+  const W = nodeCvs.width, H = nodeCvs.height;
+  const margin = 80 / camera.scale;
+  const vx0 = camera.x - (W / 2) / camera.scale - margin;
+  const vy0 = camera.y - (H / 2) / camera.scale - margin;
+  const vx1 = camera.x + (W / 2) / camera.scale + margin;
+  const vy1 = camera.y + (H / 2) / camera.scale + margin;
+
+  for (const dim of CROSS_DIMS) {
+    if (!U.crossEnabled.has(dim.id)) continue;
+    const pairs = CROSS_PAIRS[dim.id] || [];
+    const c = dim.color;
+    for (const p of pairs) {
+      if (U.crossHoverOnly && hoverId && p.a !== hoverId && p.b !== hoverId) continue;
+      const a = entryNodeById(p.a); const b = entryNodeById(p.b);
+      if (!a || !b) continue;
+      const aAlpha = nodeAlpha(a), bAlpha = nodeAlpha(b);
+      const effectiveAAlpha = Math.max(aAlpha, 0.15);
+      const effectiveBAlpha = Math.max(bAlpha, 0.15);
+      const ax = a.renderWx ?? a.wx, ay = a.renderWy ?? a.wy;
+      const bx = b.renderWx ?? b.wx, by = b.renderWy ?? b.wy;
+      const bx0 = Math.min(ax, bx), by0 = Math.min(ay, by);
+      const bx1 = Math.max(ax, bx), by1 = Math.max(ay, by);
+      if (bx1 < vx0 || bx0 > vx1 || by1 < vy0 || by0 > vy1) continue;
+      const baseOp = Math.min(effectiveAAlpha, effectiveBAlpha) * (p.weight || 1) * globalOp;
+      const op = Math.max(0.03, Math.min(0.55, baseOp * 0.35));
+      if (op < 0.01) continue;
+      ctx.strokeStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + op + ')';
+      ctx.lineWidth = 0.6 / camera.scale;
+      ctx.beginPath();
+      if (U.crossCurve) {
+        const mx = (ax + bx) / 2, my = (ay + by) / 2;
+        const dx = bx - ax, dy = by - ay;
+        const d = Math.hypot(dx, dy);
+        const k = Math.min(d * 0.25, 80 / camera.scale);
+        const nx = -dy / (d || 1), ny = dx / (d || 1);
+        ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo(mx + nx * k, my + ny * k, bx, by);
+      } else {
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+      }
+      ctx.stroke();
+    }
+  }
+}
+
+// ======================================================================
+//  NODE BUILDING
+// ======================================================================
+
+function makeAllNodes() {
+  const W = nodeCvs.width, H = nodeCvs.height, cx = W/2, cy = H/2;
+  const cfg = TAX_DATA[currentTax];
+  if (!cfg) return [];
+  const nodes = [];
+
+  cfg.galaxies.forEach(g => {
+    const bx = g.fx * W, by = g.fy * H;
+    nodes.push({ ...g, type: 'galaxy',
+      wx: bx, wy: by, wz: 0, vx: 0, vy: 0, ox: bx, oy: by,
+      cosR: Math.sqrt((bx-cx)**2 + (by-cy)**2),
+      orbitAngle: Math.atan2(by-cy, bx-cx),
+      phase: Math.random() * Math.PI * 2,
+    });
+  });
+
+  cfg.clusters.forEach(c => {
+    const gal = nodes.find(n => n.id === c.gal); if (!gal) return;
+    const orbitPx = c.orbitR * Math.min(W, H);
+    const inc = c.inc ?? 0;
+    const ox0 = gal.wx + Math.cos(c.phase) * orbitPx;
+    const oy0 = gal.wy + Math.sin(c.phase) * orbitPx * Math.abs(Math.cos(inc));
+    nodes.push({ ...c, type: 'cluster',
+      galNode: gal, orbitAngle: c.phase, orbitPx,
+      wx: ox0, wy: oy0, wz: 0, vx: 0, vy: 0, ox: ox0, oy: oy0,
+    });
+  });
+
+  cfg.clusters.forEach(c => {
+    const items = cfg.entriesByCluster[c.id] || [];
+    const clusterNode = nodes.find(n => n.id === c.id && n.type === 'cluster');
+    if (!clusterNode) return;
+    items.forEach((e, i) => {
+      const w = e.weight != null ? e.weight : 1;
+      const orbitPx = clusterNode.orbitPx * (0.22 + i * 0.018);
+      const eColor = weightColor(w, w);
+      nodes.push({
+        id: 'e-' + e.id, entryId: e.id, label: e.label || e.id,
+        sub: [e.creator, e.group ? e.group.toUpperCase() : null, w ? 'W' + w : null].filter(Boolean).join(' · '),
+        extra: (e.summary || '').slice(0, 180) + ((e.summary && e.summary.length > 180) ? '…' : ''),
+        url: e.url, weight: w, group: e.group, creator: e.creator,
+        tier: e.tier, summary: e.summary, metadata: e.metadata,
+        type: 'entry', parentNode: clusterNode,
+        color: eColor,
+        orbitAngle: (i * 0.618) * Math.PI * 2,
+        orbitPx, orbitSpeed: .0008 + (i % 4) * .00015,
+        inc: .25 + (i % 5) * .12,
+        wx: clusterNode.wx + Math.cos((i * 0.618) * Math.PI * 2) * orbitPx,
+        wy: clusterNode.wy + Math.sin((i * 0.618) * Math.PI * 2) * orbitPx * Math.abs(Math.cos(.25 + (i % 5) * .12)),
+        wz: 0, vx: 0, vy: 0,
+        r: w >= 5 ? 5.5 : w >= 4 ? 4.5 : w >= 3 ? 3.8 : 3.2,
+        phase: Math.random() * Math.PI * 2,
+      });
+    });
+  });
+
+  return nodes;
+}
+
+function buildAll() {
+  allNodes = makeAllNodes();
+  allStars = makeWorldStars();
+  rebuildEntryNodeMap();
+  updateStats();
+}
+
+function makeWorldStars() {
+  const W = nodeCvs.width, H = nodeCvs.height, cx = W/2, cy = H/2;
+  const stars = [];
+  const maxR = Math.sqrt(W*W + H*H) * 0.72;
+  const density = U.starDensity;
+  for (let i = 0; i < 500 * density; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const d = Math.sqrt(Math.random()) * maxR;
+    stars.push({ wx: cx + Math.cos(a)*d, wy: cy + Math.sin(a)*d,
+      wz: -500 + Math.random()*700,
+      size: .4 + Math.random()*1.7, alpha: .08 + Math.random()*.50,
+      scaleMin: 0, scaleMax: 5,
+      twinkleFreq: .3 + Math.random()*1.0, twinklePhase: Math.random()*Math.PI*2 });
+  }
+  for (let i = 0; i < 350 * density; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const d = Math.sqrt(Math.random()) * 280;
+    stars.push({ wx: cx + Math.cos(a)*d, wy: cy + Math.sin(a)*d,
+      wz: -200 + Math.random()*400,
+      size: .3 + Math.random()*1.2, alpha: .15 + Math.random()*.55,
+      scaleMin: 2, scaleMax: 22,
+      twinkleFreq: .4 + Math.random()*1.2, twinklePhase: Math.random()*Math.PI*2 });
+  }
+  for (let i = 0; i < 45 * density; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const d = Math.sqrt(Math.random()) * maxR * 0.8;
+    stars.push({ wx: cx + Math.cos(a)*d, wy: cy + Math.sin(a)*d,
+      wz: 150 + Math.random()*250,
+      size: 1.8 + Math.random()*2.2,
+      alpha: .35 + Math.random()*.50,
+      scaleMin: 0, scaleMax: 22,
+      twinkleFreq: .2 + Math.random()*.6, twinklePhase: Math.random()*Math.PI*2 });
+  }
+  return stars;
+}
+
+function updateStats() {
+  const el = document.getElementById('stats');
+  const gals = allNodes.filter(n => n.type === 'galaxy').length;
+  const cls = allNodes.filter(n => n.type === 'cluster').length;
+  const ents = allNodes.filter(n => n.type === 'entry').length;
+  el.textContent = '';
+  const mk = (txt) => { const s = document.createElement('div'); s.textContent = txt; return s; };
+  el.appendChild(mk(gals + ' galaxies'));
+  el.appendChild(mk(cls + ' clusters'));
+  el.appendChild(mk(ents + ' entries'));
+  el.appendChild(mk(entries.length + ' total nodes'));
+}
+
+// -- Expansion logic ---------------------------------------------------
+function clusterExpansion(n) {
+  if (U.forceClusters) return 1;
+  const parentApparentR = n.galNode.r * camera.scale;
+  const THRESHOLD = 55, FADE = 45;
+  return Math.max(0, Math.min(1, (parentApparentR - THRESHOLD) / FADE));
+}
+function entryExpansion(n) {
+  if (U.forceEntries) return 1;
+  const clusterExp = n.parentNode.expansionVal ?? 0;
+  if (clusterExp < 0.3 && !U.forceClusters) return 0;
+  const parentApparentR = n.parentNode.r * camera.scale;
+  const THRESHOLD = 45, FADE = 35;
+  return Math.max(0, Math.min(1, (parentApparentR - THRESHOLD) / FADE));
+}
+function getGalaxyRenderR(galNode) {
+  const clusters = allNodes.filter(c => c.type === 'cluster' && c.galNode === galNode);
+  if (!clusters.length) return galNode.r;
+  const avgExp = clusters.reduce((s, c) => s + (c.expansionVal || 0), 0) / clusters.length;
+  return galNode.r * (1 + 0.28 * (1 - avgExp));
+}
+function nodeAlpha(n) {
+  if (n.type === 'entry' && n.weight != null && !U.weights.has(String(n.weight))) return 0;
+  if (n.type === 'cluster') return Math.max(0, Math.min(1, (n.expansionVal || 0) * 1.6));
+  if (n.type === 'entry')   return Math.max(0, Math.min(1, (n.expansionVal || 0) * 1.6));
+  const apparentR = n.r * camera.scale;
+  const fadeIn = Math.max(0, Math.min(1, (apparentR - 3.5) / 6.0));
+  if (n.type === 'galaxy') {
+    const fadeOut = Math.max(0, Math.min(1, (nodeCvs.width * 0.32 - apparentR) / 40));
+    return fadeIn * fadeOut;
+  }
+  return fadeIn;
+}
+
+function project(wx, wy, _wz) {
+  return { sx: wx, sy: wy, depth: 0 };
+}
+
+// -- Physics -----------------------------------------------------------
+function updatePhysics() {
+  const W = nodeCvs.width, H = nodeCvs.height, cx = W/2, cy = H/2;
+  const SPRING = .045, DAMP = .82;
+  const effSpeed = U.freeze ? 0 : (speedMult * U.speedScale);
+  cosmosAngle += .000060 * effSpeed;
+
+  allNodes.forEach(n => {
+    if (n === draggingNode) { n.vx = 0; n.vy = 0; return; }
+    if (n.type === 'galaxy') {
+      n.orbitAngle += n.orbitSpeed * effSpeed;
+      n.wx = cx + Math.cos(n.orbitAngle + cosmosAngle) * n.cosR;
+      n.wy = cy + Math.sin(n.orbitAngle + cosmosAngle) * n.cosR * .55;
+      n.wz = Math.sin(n.orbitAngle + cosmosAngle) * n.cosR * .4;
+      n.ox = n.wx; n.oy = n.wy;
+    } else if (n.type === 'cluster') {
+      n.orbitAngle += n.orbitSpeed * effSpeed;
+      const gx = n.galNode.wx, gy = n.galNode.wy;
+      n.ox = gx + Math.cos(n.orbitAngle) * n.orbitPx;
+      n.oy = gy + Math.sin(n.orbitAngle) * n.orbitPx * Math.abs(Math.cos(n.inc));
+      n.wz = Math.sin(n.orbitAngle) * n.orbitPx * Math.sin(n.inc);
+    } else if (n.type === 'entry') {
+      n.orbitAngle += n.orbitSpeed * effSpeed;
+      const px = n.parentNode.wx, py = n.parentNode.wy;
+      n.ox = px + Math.cos(n.orbitAngle) * n.orbitPx;
+      n.oy = py + Math.sin(n.orbitAngle) * n.orbitPx * Math.abs(Math.cos(n.inc));
+      n.wz = Math.sin(n.orbitAngle) * n.orbitPx * Math.sin(n.inc);
+    }
+
+    n.vx += (n.ox - n.wx) * SPRING;
+    n.vy += (n.oy - n.wy) * SPRING;
+
+    if (U.freeze) { n.wx = n.ox; n.wy = n.oy; n.vx = 0; n.vy = 0; return; }
+    n.vx *= DAMP; n.vy *= DAMP;
+    n.wx += n.vx; n.wy += n.vy;
+  });
+
+  allNodes.filter(n => n.type === 'galaxy').forEach(n => {
+    n.expansionVal = 1; n.renderWx = n.wx; n.renderWy = n.wy;
+  });
+  allNodes.filter(n => n.type === 'cluster').forEach(n => {
+    const e = clusterExpansion(n);
+    n.expansionVal = e;
+    n.renderWx = n.galNode.renderWx + (n.wx - n.galNode.renderWx) * e;
+    n.renderWy = n.galNode.renderWy + (n.wy - n.galNode.renderWy) * e;
+  });
+  allNodes.filter(n => n.type === 'entry').forEach(n => {
+    const e = entryExpansion(n);
+    n.expansionVal = e;
+    n.renderWx = n.parentNode.renderWx + (n.wx - n.parentNode.renderWx) * e;
+    n.renderWy = n.parentNode.renderWy + (n.wy - n.parentNode.renderWy) * e;
+  });
+
+  allNodes.forEach(n => {
+    const p = project(n.renderWx, n.renderWy, n.wz || 0);
+    n.sx = p.sx; n.sy = p.sy; n.depth = p.depth;
+  });
+}
+
+// -- Draw helpers ------------------------------------------------------
+function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+
+function drawGlow(wx, wy, r, c, intensity) {
+  const I = intensity * U.glowScale;
+  const g = ctx.createRadialGradient(wx, wy, 0, wx, wy, r*2.8);
+  g.addColorStop(0, rgba(c, I*.65));
+  g.addColorStop(.4, rgba(c, I*.2));
+  g.addColorStop(1, rgba(c, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(wx, wy, r*2.8, 0, Math.PI*2); ctx.fill();
+}
+
+function drawSphere(wx, wy, r, c, phase, tt, alpha) {
+  ctx.globalAlpha = alpha ?? 1;
+  drawGlow(wx, wy, r, c, .6);
+  const bg = ctx.createRadialGradient(wx-r*.3, wy-r*.3, r*.05, wx, wy, r);
+  bg.addColorStop(0, rgba(c,.78)); bg.addColorStop(.6, rgba(c,.42)); bg.addColorStop(1, rgba(c,.1));
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(wx, wy, r, 0, Math.PI*2); ctx.fill();
+  ctx.save(); ctx.translate(wx, wy); ctx.rotate(tt*.55 + phase);
+  const fl = ctx.createRadialGradient(-r*.3,-r*.3,0,0,0,r);
+  fl.addColorStop(0, rgba([255,255,255],.16));
+  fl.addColorStop(.5, rgba(c,.06));
+  fl.addColorStop(1, rgba(c,0));
+  ctx.fillStyle = fl; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = rgba(c,.5); ctx.lineWidth = .8 / camera.scale;
+  ctx.beginPath(); ctx.arc(wx, wy, r, 0, Math.PI*2); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function drawOrbitPath(wx, wy, orbitPx, inc, alpha, orbitAngle) {
+  if (U.orbitOpacity < 0.01) return;
+  const cosI = Math.abs(Math.cos(inc));
+  ctx.save(); ctx.translate(wx, wy); ctx.scale(1, cosI > .07 ? cosI : .07);
+  ctx.strokeStyle = 'rgba(255,255,255,' + (U.orbitOpacity * alpha) + ')';
+  ctx.lineWidth = 1.0 / camera.scale;
+  ctx.setLineDash([5 / camera.scale, 6 / camera.scale]);
+  const circ = Math.PI * 2 * orbitPx;
+  ctx.lineDashOffset = -((orbitAngle || 0) * orbitPx) % circ;
+  ctx.beginPath(); ctx.arc(0, 0, orbitPx, 0, Math.PI*2);
+  ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+}
+
+function drawRadial(wx1, wy1, wx2, wy2, c, a) {
+  const op = U.radialOpacity * a;
+  if (op < 0.005) return;
+  const grad = ctx.createLinearGradient(wx1, wy1, wx2, wy2);
+  grad.addColorStop(0, rgba(c, op * 0.9));
+  grad.addColorStop(0.5, rgba(c, op));
+  grad.addColorStop(1, rgba(c, op * 0.4));
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = U.radialWidth / camera.scale;
+  ctx.beginPath(); ctx.moveTo(wx1, wy1); ctx.lineTo(wx2, wy2); ctx.stroke();
+}
+
+function drawInterGalaxy(wx1, wy1, wx2, wy2, c, a) {
+  if (U.interOpacity < 0.005) return;
+  ctx.strokeStyle = rgba(c, U.interOpacity * a);
+  ctx.lineWidth = .65 / camera.scale;
+  ctx.beginPath(); ctx.moveTo(wx1, wy1); ctx.lineTo(wx2, wy2); ctx.stroke();
+}
+
+function starAlpha(star) {
+  const FADE = 0.8;
+  return Math.max(0, Math.min(1, Math.min(
+    (camera.scale - star.scaleMin) / FADE,
+    (star.scaleMax - camera.scale) / FADE
+  )));
+}
+function drawStars(stars) {
+  stars.forEach(star => {
+    const sa = starAlpha(star);
+    if (sa < 0.01) return;
+    const proj = project(star.wx, star.wy, star.wz || 0);
+    const twinkle = 0.85 + 0.15 * Math.sin(t * star.twinkleFreq + star.twinklePhase);
+    const a = Math.min(1, star.alpha * twinkle * sa);
+    if (a < 0.01) return;
+    ctx.fillStyle = 'rgba(210,225,255,' + a + ')';
+    ctx.beginPath();
+    ctx.arc(proj.sx, proj.sy, star.size / camera.scale, 0, Math.PI * 2);
+    ctx.fill();
+    if (star.size > 1.4) {
+      ctx.fillStyle = 'rgba(180,210,255,' + (a * 0.12) + ')';
+      ctx.beginPath();
+      ctx.arc(proj.sx, proj.sy, star.size * 3.2 / camera.scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+// -- Scene drawing -----------------------------------------------------
+function drawScene(nodes) {
+  const sorted = [...nodes].sort((a, b) => (b.depth||0) - (a.depth||0));
+
+  sorted.forEach(n => {
+    const a = nodeAlpha(n);
+    if (a < 0.01) return;
+    const exp = n.expansionVal || 0;
+    if (n.type === 'cluster') {
+      if (exp > 0.15) {
+        const cosI = Math.abs(Math.cos((n.inc||.3)));
+        const safeI = cosI > 0.07 ? cosI : 0.07;
+        const dx = n.renderWx - n.galNode.renderWx;
+        const dy = n.renderWy - n.galNode.renderWy;
+        const liveR = Math.hypot(dx, dy / safeI);
+        drawOrbitPath(n.galNode.renderWx, n.galNode.renderWy,
+          liveR, n.inc||.3, a * Math.min(1, (exp - 0.15) / 0.3), n.orbitAngle||0);
+        drawRadial(n.galNode.renderWx, n.galNode.renderWy,
+          n.renderWx, n.renderWy, n.color, a);
+      }
+    } else if (n.type === 'entry') {
+      if (exp > 0.15) {
+        const cosI = Math.abs(Math.cos((n.inc||.3)));
+        const safeI = cosI > 0.07 ? cosI : 0.07;
+        const dx = n.renderWx - n.parentNode.renderWx;
+        const dy = n.renderWy - n.parentNode.renderWy;
+        const liveR = Math.hypot(dx, dy / safeI);
+        drawOrbitPath(n.parentNode.renderWx, n.parentNode.renderWy,
+          liveR, n.inc||.3, a * Math.min(1, (exp - 0.15) / 0.3) * 0.7, n.orbitAngle||0);
+        drawRadial(n.parentNode.renderWx, n.parentNode.renderWy,
+          n.renderWx, n.renderWy, n.color, a * 0.75);
+      }
+    }
+  });
+
+  drawCrossLinks();
+
+  const gals = nodes.filter(n => n.type === 'galaxy');
+  const galA = gals.length ? nodeAlpha(gals[0]) : 0;
+  if (gals.length > 1 && galA > 0.08) {
+    for (let i = 0; i < gals.length-1; i++)
+      for (let j = i+1; j < gals.length; j++)
+        drawInterGalaxy(gals[i].renderWx, gals[i].renderWy,
+          gals[j].renderWx, gals[j].renderWy, [255,255,255], galA);
+  }
+
+  sorted.forEach(n => {
+    const a = nodeAlpha(n);
+    if (a < 0.01) return;
+    const baseR = n.type === 'galaxy' ? getGalaxyRenderR(n) : n.r;
+    const r = baseR * U.nodeRScale;
+    drawSphere(n.renderWx, n.renderWy, r, n.color,
+      (n.phase||0) + ((n.id||'').charCodeAt(0) * .3), t, a);
+  });
+}
+
+// -- Labels / hover / tooltip ------------------------------------------
+let hovered = null;
+
+function drawLabels(nodes) {
+  hovered = null;
+  nodes.forEach(n => {
+    const a = nodeAlpha(n);
+    if (a < 0.12) return;
+    const apparentR = n.r * camera.scale * U.nodeRScale;
+    const scr = worldToScreen(n.sx, n.sy);
+    const sx = scr.x, sy = scr.y;
+
+    if (Math.hypot(mouse.x - sx, mouse.y - sy) < apparentR + 16) hovered = n;
+
+    const minApparent = U.labelsAlways ? 4 : 16;
+    if (apparentR < 10 && !U.labelsAlways) return;
+    if (a < 0.35 && !U.labelsAlways) return;
+    if (apparentR < minApparent && !U.labelsAlways) return;
+
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.textAlign = 'center';
+
+    const displayR = n.type === 'galaxy'
+      ? getGalaxyRenderR(n) * camera.scale * U.nodeRScale
+      : apparentR;
+
+    const labelY = sy - displayR - 8;
+    const nameSize = (n.type === 'galaxy' ? 12 : n.type === 'cluster' ? 10 : 9) * U.labelSize;
+    const labelTxt = n.label.length > 32 ? n.label.slice(0, 30) + '…' : n.label;
+
+    ctx.font = '700 ' + nameSize + "px 'JetBrains Mono',Menlo,monospace";
+    ctx.fillStyle = rgba(n.color, 0.95);
+    const suffix = (n.type === 'cluster') ? ' ↗' : '';
+    ctx.fillText(labelTxt + suffix, sx, labelY);
+
+    if (n.sub && n.type !== 'entry') {
+      ctx.font = (nameSize - 1) + "px 'JetBrains Mono',Menlo,monospace";
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillText(n.sub, sx, labelY + nameSize + 2);
+    }
+    ctx.restore();
+  });
+
+  nodeCvs.style.cursor = hovered ? 'pointer' : 'default';
+}
+
+// -- Camera controls ---------------------------------------------------
+nodeCvs.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor   = e.deltaY > 0 ? 0.88 : 1.14;
+  const newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, camera.targetScale * factor));
+  const mx = e.clientX - leftW(), my = e.clientY - topH();
+  const W = nodeCvs.width, H = nodeCvs.height;
+  const wx = (mx - W/2) / camera.targetScale + camera.targetX;
+  const wy = (my - H/2) / camera.targetScale + camera.targetY;
+  camera.targetX = wx - (mx - W/2) / newScale;
+  camera.targetY = wy - (my - H/2) / newScale;
+  camera.targetScale = newScale;
+}, { passive: false });
+
+let dragStart = null, dragCamStart = null, totalDrag = 0;
+nodeCvs.addEventListener('mousedown', e => {
+  if (e.button === 1 || e.button === 2) {
+    e.preventDefault();
+    midDragStart      = { x: e.clientX, y: e.clientY };
+    midDragInitCosmos = cosmosAngle;
+    return;
+  }
+  if (e.button !== 0) return;
+  const screenY = e.clientY - topH();
+  const screenX = e.clientX - leftW();
+  const hit = hitTestNode(screenX, screenY);
+  if (hit) {
+    draggingNode = hit;
+    nodeDragMoved = false;
+    const w = screenToWorld(screenX, screenY);
+    dragWorldOff = { x: hit.wx - w.x, y: hit.wy - w.y };
+    nodeCvs.style.cursor = 'grabbing';
+    return;
+  }
+  dragStart    = { x: e.clientX, y: e.clientY };
+  dragCamStart = { x: camera.targetX, y: camera.targetY };
+  totalDrag    = 0;
+});
+
+function hitTestNode(screenX, screenY) {
+  const SCREEN_SLOP = 4;
+  let best = null, bestD = Infinity;
+  allNodes.forEach(n => {
+    if (nodeAlpha(n) < 0.12) return;
+    const w = screenToWorld(screenX, screenY);
+    const dxPx = (n.sx - w.x) * camera.scale;
+    const dyPx = (n.sy - w.y) * camera.scale;
+    const dPx = Math.hypot(dxPx, dyPx);
+    const hitPx = n.r * camera.scale + SCREEN_SLOP;
+    if (dPx < hitPx && dPx < bestD) { bestD = dPx; best = n; }
+  });
+  return best;
+}
+
+nodeCvs.addEventListener('mousemove', e => {
+  mouse.x = e.clientX - leftW();
+  mouse.y = e.clientY - topH();
+  if (draggingNode) {
+    nodeDragMoved = true;
+    const w = screenToWorld(e.clientX - leftW(), e.clientY - topH());
+    draggingNode.wx = w.x + dragWorldOff.x;
+    draggingNode.wy = w.y + dragWorldOff.y;
+    draggingNode.vx = 0; draggingNode.vy = 0;
+    nodeCvs.style.cursor = 'grabbing';
+    return;
+  }
+  if (midDragStart) {
+    const dx = e.clientX - midDragStart.x;
+    cosmosAngle = midDragInitCosmos + dx * 0.003;
+    nodeCvs.style.cursor = 'crosshair';
+    return;
+  }
+  const hover = hitTestNode(e.clientX - leftW(), e.clientY - topH());
+  if (hover && !dragStart) nodeCvs.style.cursor = hover.type === 'entry' ? 'pointer' : 'grab';
+  else if (!dragStart) nodeCvs.style.cursor = '';
+  hovered = hover;
+  if (!pinnedEntry) {
+    if (hover && hover.type === 'entry') {
+      showEntryTip(hover, e.clientX, e.clientY, false);
+    } else if (tipEl.style.display === 'block') {
+      hideTip();
+    }
+  }
+  if (!dragStart) return;
+  const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+  totalDrag = Math.hypot(dx, dy);
+  if (totalDrag > 4) {
+    camera.targetX = dragCamStart.x - dx / camera.scale;
+    camera.targetY = dragCamStart.y - dy / camera.scale;
+    nodeCvs.style.cursor = 'grabbing';
+  }
+});
+
+nodeCvs.addEventListener('mouseup', e => {
+  if (e.button === 1 || e.button === 2) { midDragStart = null; nodeCvs.style.cursor = 'default'; return; }
+  if (draggingNode) {
+    draggingNode = null;
+    justDraggedNode = nodeDragMoved;
+    nodeCvs.style.cursor = '';
+    return;
+  }
+  dragStart = null;
+});
+nodeCvs.addEventListener('mouseleave', () => {
+  dragStart = null; midDragStart = null; draggingNode = null;
+  mouse.x = -9999; mouse.y = -9999;
+  if (!pinnedEntry && tipEl.style.display === 'block') hideTip();
+});
+nodeCvs.addEventListener('contextmenu', e => e.preventDefault());
+
+nodeCvs.addEventListener('click', e => {
+  if (justDraggedNode) { justDraggedNode = false; return; }
+  if (totalDrag > 4) return;
+  const best = hitTestNode(e.clientX - leftW(), e.clientY - topH());
+  if (best) {
+    if (best.type === 'entry') {
+      showEntryTip(best, e.clientX, e.clientY);
+      e.stopPropagation();
+      return;
+    }
+    hideTip();
+    camera.targetX = best.renderWx ?? best.sx;
+    camera.targetY = best.renderWy ?? best.sy;
+    const targetScales = { galaxy: 3.8, cluster: 9.5, entry: 18 };
+    const ts = targetScales[best.type] || 3.8;
+    camera.targetScale = Math.max(camera.targetScale * 1.5, ts);
+    const fl = document.getElementById('zoom-flash');
+    fl.style.opacity = '1';
+    setTimeout(() => { fl.style.opacity = '0'; }, 350);
+  } else {
+    hideTip();
+  }
+});
+
+// -- Pinned entry tooltip ----------------------------------------------
+const tipEl = document.getElementById('tip');
+const tipCloser = tipEl.querySelector('.closer');
+let pinnedEntry = null;
+
+function showEntryTip(n, screenX, screenY, pin) {
+  if (pin === undefined) pin = true;
+  if (pin) pinnedEntry = n;
+  while (tipEl.lastChild !== tipCloser && tipEl.lastChild) tipEl.removeChild(tipEl.lastChild);
+  const mk = (tag, cls, txt) => { const el = document.createElement(tag); if (cls) el.className = cls; if (txt != null) el.textContent = txt; return el; };
+
+  // Weight pill
+  if (n.weight != null) {
+    const pill = mk('span', 'weight-pill', 'W' + n.weight);
+    const wc = weightColor(n.weight, n.weight);
+    pill.style.background = 'rgba(' + wc[0] + ',' + wc[1] + ',' + wc[2] + ',0.2)';
+    pill.style.color = 'rgb(' + wc[0] + ',' + wc[1] + ',' + wc[2] + ')';
+    pill.style.border = '1px solid rgba(' + wc[0] + ',' + wc[1] + ',' + wc[2] + ',0.4)';
+    tipEl.appendChild(pill);
+  }
+  if (n.tier) {
+    const tp = mk('span', 'weight-pill', n.tier + '-TIER');
+    tp.style.marginLeft = '4px';
+    tipEl.appendChild(tp);
+  }
+  tipEl.appendChild(mk('h4', null, n.label || n.id));
+
+  const metaBits = [n.creator, n.group ? n.group.toUpperCase() : null].filter(Boolean);
+  if (metaBits.length) tipEl.appendChild(mk('div', 'meta', metaBits.join(' · ')));
+  if (n.summary) tipEl.appendChild(mk('p', 'sum', n.summary.length > 260 ? n.summary.slice(0, 257) + '…' : n.summary));
+
+  const acts = mk('div', 'acts');
+  if (n.url) {
+    const openBtn = mk('a', 'primary', 'Open link ↗');
+    openBtn.href = n.url; openBtn.target = '_blank'; openBtn.rel = 'noopener';
+    acts.appendChild(openBtn);
+  }
+  const zoomBtn = mk('button', null, 'Fly to');
+  zoomBtn.addEventListener('click', () => {
+    camera.targetX = n.renderWx ?? n.sx;
+    camera.targetY = n.renderWy ?? n.sy;
+    camera.targetScale = Math.max(camera.targetScale * 1.5, 18);
+  });
+  acts.appendChild(zoomBtn);
+  tipEl.appendChild(acts);
+
+  const pad = 14;
+  const W = window.innerWidth, H = window.innerHeight;
+  tipEl.style.display = 'block';
+  tipEl.classList.toggle('pinned', pin);
+  const rect = tipEl.getBoundingClientRect();
+  tipEl.style.left = Math.min(W - rect.width - 8, screenX + pad) + 'px';
+  tipEl.style.top  = Math.min(H - rect.height - 8, screenY + pad) + 'px';
+}
+
+function hideTip() {
+  pinnedEntry = null;
+  tipEl.style.display = 'none';
+  tipEl.classList.remove('pinned');
+}
+tipCloser.addEventListener('click', hideTip);
+
+document.addEventListener('click', e => {
+  if (!pinnedEntry) return;
+  if (tipEl.contains(e.target)) return;
+  if (e.target === nodeCvs) {
+    const hit = hitTestNode(e.clientX - leftW(), e.clientY - topH());
+    if (!hit || hit.type !== 'entry') hideTip();
+    return;
+  }
+  hideTip();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (pinnedEntry) { hideTip(); return; }
+    initCamera(); toggleUMenu(false);
+  }
+  else if (e.key === 'u' || e.key === 'U') { toggleUMenu(); }
+});
+
+// -- Zoom UI -----------------------------------------------------------
+function updateZoomUI() {
+  const s = camera.scale;
+  const lvl = s < 1.2 ? 'cosmos' : s < 4 ? 'galaxy' : s < 11 ? 'cluster' : 'entry';
+  ['cosmos','galaxy','cluster','entry'].forEach(id =>
+    document.getElementById('zl-' + id).classList.toggle('active', id === lvl));
+}
+
+// -- Auto-speed --------------------------------------------------------
+const SPEED_BANDS = [
+  { maxScale:  2, value: 200 },
+  { maxScale:  5, value:  90 },
+  { maxScale: 11, value:  40 },
+  { maxScale: Infinity, value: 15 },
+];
+let _lastSpeedBand = -1;
+function autoAdjustSpeed() {
+  const band = SPEED_BANDS.findIndex(b => camera.scale <= b.maxScale);
+  if (band === _lastSpeedBand) return;
+  _lastSpeedBand = band;
+  speedMult = SPEED_BANDS[band].value / 40;
+}
+
+// -- Taxonomy + view controls ------------------------------------------
+function setTax(tax) {
+  const oldPos = {};
+  allNodes.forEach(n => { oldPos[n.id + '|' + n.type] = { wx: n.wx, wy: n.wy }; });
+  currentTax = tax;
+  document.querySelectorAll('.tax-btn').forEach(b => b.classList.toggle('active', b.dataset.tax === tax));
+  buildAll();
+  const cx = nodeCvs.width / 2, cy = nodeCvs.height / 2;
+  allNodes.forEach(n => {
+    const key = n.id + '|' + n.type;
+    if (oldPos[key]) { n.wx = oldPos[key].wx; n.wy = oldPos[key].wy; }
+    else if (n.type === 'cluster' && n.galNode) {
+      const galKey = n.galNode.id + '|galaxy';
+      n.wx = oldPos[galKey] ? oldPos[galKey].wx : cx;
+      n.wy = oldPos[galKey] ? oldPos[galKey].wy : cy;
+    } else if (n.type === 'entry' && n.parentNode) {
+      n.wx = n.parentNode.wx; n.wy = n.parentNode.wy;
+    } else if (n.type === 'galaxy') { n.wx = cx; n.wy = cy; }
+    n.vx = 0; n.vy = 0;
+  });
+}
+
+// ======================================================================
+//  U-MENU WIRING
+// ======================================================================
+function toggleUMenu(force) {
+  const m = document.getElementById('u-menu');
+  const willShow = (typeof force === 'boolean') ? force : !m.classList.contains('vis');
+  m.classList.toggle('vis', willShow);
+}
+
+function bindSlider(id, onchange, fmt) {
+  const el = document.getElementById(id);
+  const vl = document.getElementById(id + '-v');
+  const apply = () => {
+    const v = Number(el.value);
+    onchange(v);
+    if (vl) vl.textContent = fmt ? fmt(v) : v;
+  };
+  el.addEventListener('input', apply);
+  apply();
+}
+
+bindSlider('u-radial-op', v => U.radialOpacity = v/100, v => v);
+bindSlider('u-radial-w',  v => U.radialWidth = v/10, v => (v/10).toFixed(1));
+bindSlider('u-orbit-op',  v => U.orbitOpacity = v/100, v => v);
+bindSlider('u-inter-op',  v => U.interOpacity = v/100, v => v);
+bindSlider('u-speed',     v => U.speedScale = v/100, v => (v/100).toFixed(1) + '×');
+bindSlider('u-node-r',    v => U.nodeRScale = v/100, v => (v/100).toFixed(1));
+bindSlider('u-glow',      v => U.glowScale = v/100, v => (v/100).toFixed(1));
+bindSlider('u-stars',     v => { const was = U.starDensity; U.starDensity = v/100; if (Math.abs(was - U.starDensity) > 0.05) allStars = makeWorldStars(); }, v => (v/100).toFixed(1));
+bindSlider('u-label-size',v => U.labelSize = v/100, v => (v/100).toFixed(1));
+bindSlider('u-cross-op',  v => U.crossOpacity = v/100, v => (v/100).toFixed(1));
+
+function toggleFreeze()         { U.freeze = !U.freeze; document.getElementById('u-freeze').classList.toggle('on', U.freeze); }
+function toggleTrails()         { U.trails = !U.trails; document.getElementById('u-trails').classList.toggle('on', U.trails); }
+function toggleForceClusters()  { U.forceClusters = !U.forceClusters; document.getElementById('u-force-clusters').classList.toggle('on', U.forceClusters); }
+function toggleForceEntries()   { U.forceEntries = !U.forceEntries; document.getElementById('u-force-entries').classList.toggle('on', U.forceEntries); }
+function toggleLabelsAlways()   { U.labelsAlways = !U.labelsAlways; document.getElementById('u-labels-always').classList.toggle('on', U.labelsAlways); }
+function toggleCrossHover()     { U.crossHoverOnly = !U.crossHoverOnly; document.getElementById('u-cross-hover').classList.toggle('on', U.crossHoverOnly); }
+function toggleCrossCurve()     { U.crossCurve = !U.crossCurve; document.getElementById('u-cross-curve').classList.toggle('on', U.crossCurve); }
+
+function toggleCrossDim(dimId) {
+  if (U.crossEnabled.has(dimId)) U.crossEnabled.delete(dimId);
+  else U.crossEnabled.add(dimId);
+  const btn = document.querySelector('#u-cross-rows button.cross-btn[data-dim="' + dimId + '"]');
+  if (btn) btn.classList.toggle('on', U.crossEnabled.has(dimId));
+}
+
+function makePrimary(dimId) {
+  const validTaxes = Object.keys(TAX_DATA);
+  if (validTaxes.includes(dimId)) setTax(dimId);
+}
+
+function buildCrossRows() {
+  const box = document.getElementById('u-cross-rows');
+  box.textContent = '';
+  for (const dim of CROSS_DIMS) {
+    const row = document.createElement('div');
+    row.className = 'u-row';
+    row.style.alignItems = 'center';
+    row.style.gap = '6px';
+
+    const sw = document.createElement('span');
+    sw.style.cssText = 'display:inline-block;width:9px;height:9px;border-radius:50%;background:rgb(' + dim.color[0] + ',' + dim.color[1] + ',' + dim.color[2] + ');flex-shrink:0';
+
+    const btn = document.createElement('button');
+    btn.className = 'u-btn cross-btn';
+    btn.dataset.dim = dim.id;
+    btn.textContent = dim.label;
+    btn.style.flex = '1';
+    btn.onclick = () => toggleCrossDim(dim.id);
+
+    const prim = document.createElement('button');
+    prim.className = 'u-btn';
+    prim.textContent = '↦';
+    prim.title = 'Make primary (drive orbits)';
+    prim.style.flex = '0 0 auto';
+    prim.style.padding = '4px 8px';
+    const validTaxes = Object.keys(TAX_DATA);
+    prim.style.opacity = validTaxes.includes(dim.id) ? '1' : '0.35';
+    prim.onclick = () => makePrimary(dim.id);
+
+    row.appendChild(sw);
+    row.appendChild(btn);
+    row.appendChild(prim);
+    box.appendChild(row);
+  }
+}
+
+function toggleWeight(w) {
+  const ws = String(w);
+  if (U.weights.has(ws)) U.weights.delete(ws);
+  else U.weights.add(ws);
+  const btn = document.querySelector('#u-weight-row button[data-weight="' + ws + '"]');
+  if (btn) btn.classList.toggle('on', U.weights.has(ws));
+}
+
+function buildWeightButtons() {
+  const row = document.getElementById('u-weight-row');
+  row.textContent = '';
+  const weights = [...new Set(entries.map(e => String(e.weight)))].sort((a,b) => Number(b) - Number(a));
+  weights.forEach(w => {
+    U.weights.add(w);
+    const b = document.createElement('button');
+    b.className = 'u-btn on';
+    b.dataset.weight = w;
+    b.textContent = 'W' + w;
+    b.onclick = () => toggleWeight(w);
+    row.appendChild(b);
+  });
+}
+
+function applyPreset(name) {
+  const presets = {
+    minimal: { forceClusters: false, forceEntries: false, orbitOpacity: 0.13 },
+    dense:   { forceClusters: true,  forceEntries: false, orbitOpacity: 0.13 },
+    xray:    { forceClusters: true,  forceEntries: true,  orbitOpacity: 0.13 },
+  };
+  const p = presets[name]; if (!p) return;
+  Object.assign(U, p);
+  document.getElementById('u-force-clusters').classList.toggle('on', U.forceClusters);
+  document.getElementById('u-force-entries').classList.toggle('on', U.forceEntries);
+}
+
+// ======================================================================
+//  BOOT
+// ======================================================================
+
+function buildTaxBar() {
+  const bar = document.getElementById('tax-bar');
+  bar.textContent = '';
+  const available = [];
+  if (TAX_DATA.group) available.push({ id: 'group', label: 'By Group' });
+  if (TAX_DATA.weight) available.push({ id: 'weight', label: 'By Weight' });
+  if (TAX_DATA.tag) available.push({ id: 'tag', label: 'By Tag' });
+  if (TAX_DATA.creator) available.push({ id: 'creator', label: 'By Creator' });
+
+  if (!TAX_DATA[currentTax] && available.length) currentTax = available[0].id;
+
+  available.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'tax-btn' + (t.id === currentTax ? ' active' : '');
+    b.dataset.tax = t.id;
+    b.textContent = t.label;
+    b.onclick = () => setTax(t.id);
+    bar.appendChild(b);
+  });
+}
+
+async function boot() {
+  if (typeof window !== 'undefined' && window.__GRAPH_DATA) {
+    graphData = window.__GRAPH_DATA;
+  } else {
+    try {
+      graphData = await fetch('data.json').then(r => r.json());
+    } catch (err) {
+      const el = document.getElementById('loading');
+      el.textContent = '';
+      const line1 = document.createElement('div'); line1.textContent = 'Failed to load data.';
+      const line2 = document.createElement('div');
+      line2.style.cssText = 'opacity:.6;font-size:10px;margin-top:6px';
+      line2.textContent = 'Ensure data.json is alongside this file, or serve via http (python -m http.server 8000).';
+      el.appendChild(line1); el.appendChild(line2);
+      return;
+    }
+  }
+
+  // Set header
+  const cfg = graphData.config || {};
+  if (cfg.title) {
+    document.title = cfg.title + ' — Graph Cosmos';
+    document.getElementById('header-title').textContent = cfg.title;
+  }
+  if (cfg.subtitle) {
+    document.getElementById('header-subtitle').textContent = cfg.subtitle;
+  }
+
+  entries = normalizeEntries(graphData);
+  TAX_DATA = buildTaxonomies(entries);
+  buildCrossDims(entries);
+  buildCrossIndex(entries);
+  buildTaxBar();
+  buildWeightButtons();
+  buildCrossRows();
+
+  // Default cross-dims enabled
+  CROSS_DIMS.forEach(d => U.crossEnabled.add(d.id));
+
+  // Sync U-menu button states
+  document.getElementById('u-cross-curve').classList.toggle('on', U.crossCurve);
+  document.getElementById('u-force-clusters').classList.toggle('on', U.forceClusters);
+  document.getElementById('u-force-entries').classList.toggle('on', U.forceEntries);
+  for (const dim of U.crossEnabled) {
+    const btn = document.querySelector('#u-cross-rows button.cross-btn[data-dim="' + dim + '"]');
+    if (btn) btn.classList.add('on');
+  }
+
+  buildAll();
+  applyPreset('dense');
+  initCamera();
+  document.getElementById('loading').style.display = 'none';
+  toggleUMenu(true);
+  requestAnimationFrame(frame);
+}
+
+// -- Main render loop --------------------------------------------------
+function frame(ts) {
+  t = ts * .001;
+  const LERP = 0.07;
+  camera.scale += (camera.targetScale - camera.scale) * LERP;
+  camera.x     += (camera.targetX     - camera.x    ) * LERP;
+  camera.y     += (camera.targetY     - camera.y    ) * LERP;
+  autoAdjustSpeed();
+  updatePhysics();
+
+  const W = nodeCvs.width, H = nodeCvs.height;
+  if (U.trails) {
+    ctx.fillStyle = 'rgba(1,6,9,0.12)';
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    ctx.clearRect(0, 0, W, H);
+  }
+
+  ctx.save();
+  ctx.setTransform(
+    camera.scale, 0, 0, camera.scale,
+    W/2 - camera.x * camera.scale,
+    H/2 - camera.y * camera.scale
+  );
+  drawStars(allStars);
+  drawScene(allNodes);
+  ctx.restore();
+
+  drawLabels(allNodes);
+  updateZoomUI();
+
+  if (document.visibilityState === 'visible') requestAnimationFrame(frame);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') requestAnimationFrame(frame);
+});
+
+boot();
+</script>
+</body>
+</html>
